@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.18.0 - 2026-12-04
+
+- The Herdr app's mod works on Windows (#5, reported by @azinsharaf).
+  `herdr-omnisearch app-search` could not start there, because it needed
+  `fcntl`, `curses` and Unix sockets, which Windows does not have. Lock files
+  now use `msvcrt` on Windows, the terminal picker loads `curses` only when it
+  is there, and a Herdr TUI socket counts as not running where Unix sockets
+  are missing. Session search works there too. The Herdr TUI plugin and its
+  terminal picker still need Linux or macOS.
+- What `hc`, `herdr`, `ssh` and `fzf` print is read as UTF-8 whatever the
+  locale says. On Windows, and on Linux or macOS with a locale that is not
+  UTF-8, a curly quote on a terminal's screen left the search empty or showed
+  as garbage. `config.ini` is read as UTF-8 too, with or without the byte
+  order mark Windows editors add.
+- The README says that a terminal with no agent, such as a plain shell, is not
+  listed, and that `unknown_without_agent = false` under `[skip]` lists it.
+
 ## 0.17.5 - 2026-11-21
 
 - Fix OmniSearch crashing on open. Each open asked every machine for its
