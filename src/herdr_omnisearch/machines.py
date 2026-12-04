@@ -130,7 +130,8 @@ def run_remote(machine, args, *, timeout=None):
             remote_argv(machine, args),
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             check=False,
         )

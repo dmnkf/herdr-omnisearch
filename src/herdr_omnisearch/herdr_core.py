@@ -38,7 +38,8 @@ def core_env():
 def hc(*args) -> str:
     try:
         result = subprocess.run(
-            ["hc", *args], capture_output=True, text=True, timeout=HC_TIMEOUT_SECONDS, check=False, env=core_env(),
+            ["hc", *args], capture_output=True, encoding="utf-8", errors="replace",
+            timeout=HC_TIMEOUT_SECONDS, check=False, env=core_env(),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise CoreError(f"hc {args[0]} failed: {exc}") from exc
@@ -164,7 +165,7 @@ def live_claude_sessions():
     try:
         listing = subprocess.run(
             ["ps", "-o", "pid=,ppid=", "-p", ",".join(map(str, records))],
-            capture_output=True, text=True, timeout=HC_TIMEOUT_SECONDS, check=False,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=HC_TIMEOUT_SECONDS, check=False,
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return records

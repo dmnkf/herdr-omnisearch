@@ -44,7 +44,7 @@ def resolve_socket_path(explicit=None, env=None, home=None):
 def socket_is_alive(socket_path: str, timeout: float = 0.5) -> bool:
     """Probe whether a Herdr session still accepts connections on this socket."""
     import socket
-    if not socket_path:
+    if not socket_path or not hasattr(socket, "AF_UNIX"):
         return False
     probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     probe.settimeout(timeout)
@@ -83,6 +83,8 @@ class HerdrClient:
         import socket
         if self._socket is not None:
             return
+        if not hasattr(socket, "AF_UNIX"):
+            raise HerdrTransportError("the Herdr TUI socket needs Unix sockets, which this platform does not have")
         sock = None
         try:
             sock = self.socket_factory(socket.AF_UNIX, socket.SOCK_STREAM)

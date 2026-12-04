@@ -38,6 +38,21 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m compileall -q src tests
 
+  windows:
+    # The Herdr TUI does not run on Windows; these test what the Herdr app's mod runs.
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m unittest discover -s tests -p "test_portability.py" -v
+      - run: python -m compileall -q src tests
+
   mod:
     runs-on: ubuntu-latest
     steps:

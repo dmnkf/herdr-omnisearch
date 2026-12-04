@@ -127,7 +127,7 @@ def app_config():
         paths.append(legacy)
         if plugin != legacy:
             paths.append(plugin)
-    parser.read([str(path) for path in paths if path.exists()])
+    parser.read([str(path) for path in paths if path.exists()], encoding="utf-8-sig")
 
     if parser.has_section("herdr"):
         cfg["herdr_bin"] = parser.get("herdr", "bin", fallback=cfg["herdr_bin"])
@@ -285,7 +285,8 @@ def cli_command():
     if command:
         return [command]
     argv0 = Path(sys.argv[0])
-    if argv0.exists() and os.access(argv0, os.X_OK):
+    # Windows calls every file executable, also the __main__.py of `python -m`.
+    if argv0.suffix != ".py" and argv0.exists() and os.access(argv0, os.X_OK):
         return [str(argv0)]
     return [sys.executable, "-m", "herdr_omnisearch"]
 

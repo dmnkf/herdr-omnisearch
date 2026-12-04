@@ -23,7 +23,7 @@ The name and interaction model are inspired by
 - Herdr 0.7.5 or newer (0.9.0 or newer for [multiple machines](#multiple-machines)),
   or the [Herdr app](#herdr-app) with herdr-core 0.1.15 or newer
 - Python 3.9 or newer
-- Linux or macOS
+- Linux or macOS. On Windows, only the [Herdr app](#herdr-app) mod is supported.
 
 ## Install
 
@@ -106,6 +106,14 @@ is focused instead of started again. A session resumes
 through the launcher the app has for that agent (`run` in its `programs.json`). Session search
 needs [archive indexing](#archive-search) turned on. How the mod works, and
 how to rebuild it, is in [omnisearch/RECIPE.md](omnisearch/RECIPE.md).
+
+A terminal with no agent in it, such as a plain shell, is not listed, so a tab
+or space that holds only shells is missing from the results. To list those
+too, set `unknown_without_agent = false` under `[skip]` in the
+[config](#config).
+
+On Windows, the command reads herdr-core's terminals and old sessions the same
+way. The Herdr TUI plugin and its terminal picker need Linux or macOS.
 
 ## Usage
 

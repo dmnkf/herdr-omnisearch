@@ -1,11 +1,19 @@
 import errno
-import fcntl
 import os
 import sqlite3
 import time
 from pathlib import Path
 
 from .settings import data_dir, ensure_private_directory, herdr_session_key, legacy_data_dir
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+    import msvcrt
+
+# Windows refuses reads of a locked byte, so the lock sits far past the pid stored in the file.
+WINDOWS_LOCK_OFFSET = 1 << 30
 
 ARCHIVE_CATALOG_SCHEMA_READY = set()
 
@@ -21,7 +29,7 @@ def db_path() -> Path:
         # migration at once; only the lock holder may move files around.
         lock_fd = os.open(path.parent / "migrate.lock", os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            lock_file(lock_fd)
             repair_database_path(path)
             if path != legacy and legacy.exists() and not legacy.is_symlink():
                 migrate_legacy_db(legacy, path)
@@ -430,17 +438,37 @@ def release_index_lock():
         pass
 
 
+def lock_file(fd, *, shared=False, blocking=True) -> None:
+    """Lock fd until it is closed; OSError when blocking is off and another descriptor holds it."""
+    if fcntl is not None:
+        fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (0 if blocking else fcntl.LOCK_NB))
+        return
+    os.lseek(fd, WINDOWS_LOCK_OFFSET, os.SEEK_SET)
+    try:
+        while True:
+            try:
+                # msvcrt has no shared lock, and its blocking one gives up after ten seconds.
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                return
+            except OSError as exc:
+                if not blocking or exc.errno != errno.EACCES:
+                    raise
+                time.sleep(0.05)
+    finally:
+        os.lseek(fd, 0, os.SEEK_SET)
+
+
 def try_exclusive_lock(path: Path):
     """Take a non-blocking exclusive flock on path.
 
     Returns an open file descriptor on success or None when another process
     holds the lock. The lock lives until every descriptor for it is closed,
-    so it follows the owning process (or a child that inherits the fd) and
-    can never go stale.
+    so it follows the owning process (or, off Windows, a child that inherits
+    the fd) and can never go stale.
     """
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_file(fd, blocking=False)
     except OSError:
         os.close(fd)
         return None
@@ -453,7 +481,7 @@ def exclusive_lock(path: Path):
     """Take a blocking exclusive flock and return its owning descriptor."""
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        lock_file(fd)
         os.ftruncate(fd, 0)
         os.write(fd, f"{os.getpid()} {int(time.time())}\n".encode("utf-8"))
         return fd
@@ -468,7 +496,7 @@ def lock_is_held(path: Path) -> bool:
     except OSError:
         return False
     try:
-        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        lock_file(fd, shared=True, blocking=False)
     except OSError:
         return True
     finally:
@@ -478,11 +506,23 @@ def lock_is_held(path: Path) -> bool:
 
 def spawn_locked_background(cmd, lock_fd, *, lock_env=None) -> None:
     import subprocess
-    # The child inherits lock_fd, so the flock is held for its whole
-    # lifetime and releases automatically when it exits or crashes.
     env = os.environ.copy()
     # herdr-core ends whatever carries the scope of the command that started it.
     env.pop("HC_SCOPE", None)
+    if fcntl is None:
+        # A Windows lock cannot be handed to a child: one that needs it locks for itself.
+        os.close(lock_fd)
+        subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW,
+        )
+        return
+    # The child inherits lock_fd, so the flock is held for its whole
+    # lifetime and releases automatically when it exits or crashes.
     if lock_env:
         env[lock_env] = str(lock_fd)
     try:

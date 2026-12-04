@@ -1,8 +1,12 @@
 import base64
-import curses
 import shutil
 import sys
 import threading
+
+try:
+    import curses
+except ImportError:
+    curses = None
 
 from .herdr_socket import HerdrError
 from .settings import DEFAULT_LINES, app_config, cli_command_string, data_dir
@@ -71,6 +75,9 @@ def pick(args) -> int:
 
 def open_picker(args, refresh_in_background) -> int:
     if args.native or (not args.fzf and sys.stdin.isatty() and sys.stdout.isatty()):
+        if curses is None:
+            print("the terminal picker needs the curses module, which this Python does not have", file=sys.stderr)
+            return 1
         return curses.wrapper(lambda stdscr: curses_picker(stdscr, args, refresh_in_background))
     refresh_in_background()
     return fzf_picker(args)
@@ -195,7 +202,8 @@ def fzf_picker(args) -> int:
             "reverse",
         ],
         input=input_text,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         stdout=subprocess.PIPE,
     )
     if proc.returncode != 0 or not proc.stdout.strip():
@@ -624,7 +632,8 @@ def clipboard_copy(text: str):
             proc = subprocess.run(
                 command,
                 input=text,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=1,

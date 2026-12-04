@@ -85,11 +85,13 @@ def archive_catalog_export_sessions(conn, session_keys):
             raw.flush()
             os.fsync(raw.fileno())
         os.rename(partial, path)
-        directory_fd = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        # Windows cannot open a directory to sync it.
+        if os.name != "nt":
+            directory_fd = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
     except BaseException:
         partial.unlink(missing_ok=True)
         path.unlink(missing_ok=True)
